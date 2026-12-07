@@ -13,4 +13,19 @@ The Genesys Cloud provider implements resources to interact with the Genesys Clo
 
 {{tffile "examples/provider/provider.tf"}}
 
+## Using an API gateway
+
+Set the `gateway` block when Genesys Cloud requests must go through an intermediate API gateway. Login and API requests are sent to the gateway host, with the `path_params` value for `login` or `api` inserted before the Genesys Cloud path. Uploads and downloads that use presigned URLs from other hosts go to those hosts directly.
+
+To authenticate with the gateway, use `headers`, `mtls`, or both:
+
+- `headers` are sent with every request to the gateway, and only to the gateway: they are not forwarded on redirects to other hosts, and their values are redacted from SDK debug logs. `Authorization` and `Host` cannot be used: the provider sets them.
+- `mtls` presents a client certificate. Give the certificate, private key and CA certificate as file paths or as PEM content; an item left out is read from its `GENESYSCLOUD_GATEWAY_MTLS_*` environment variable. The gateway protocol must be `https`, and the gateway's server certificate must chain to the given CA or to a system root. A proxy in front of the gateway must use `http`, not `https`, so the client certificate is only offered to the gateway.
+
+Both need a gateway `host`.
+
+The `auth` block (username and password) is deprecated: the Genesys Cloud SDK never sends these values.
+
+{{tffile "examples/provider/gateway/provider.tf"}}
+
 {{ .SchemaMarkdown | trimspace }}

@@ -82,6 +82,7 @@ type sdkDebugFileErrorLine struct {
 	ResponseBody    string      `json:"responseBody,omitempty"`
 }
 
+// cloneHTTPHeaderRedactAuth copies src with the values of Authorization and gateway headers redacted.
 func cloneHTTPHeaderRedactAuth(src http.Header) http.Header {
 	if src == nil {
 		return nil
@@ -93,7 +94,9 @@ func cloneHTTPHeaderRedactAuth(src http.Header) http.Header {
 		dst[k] = nv
 	}
 	for k := range dst {
-		if strings.EqualFold(k, "Authorization") {
+		if isSensitiveHeader(k) {
+			// Replace the key as written, which may not be canonical, so its value cannot survive in the output
+			delete(dst, k)
 			dst.Set(k, "[REDACTED]")
 		}
 	}

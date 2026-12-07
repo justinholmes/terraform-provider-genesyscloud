@@ -501,6 +501,11 @@ func cleanupConfiguration(config *platformclientv2.Configuration) error {
 		config.GateWayConfiguration = nil
 	}
 
+	// Drop idle connections held for the gateway credentials
+	if client, ok := config.APIClient.GetHttpClient().(*gatewayHTTPClient); ok {
+		client.close()
+	}
+
 	// Clear any access tokens or sensitive data
 	config.AccessToken = ""
 	config.ClientID = ""

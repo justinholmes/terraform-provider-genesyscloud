@@ -180,22 +180,88 @@ If you encounter any stack traces, please report them so we can address the unde
 						},
 					},
 					"auth": {
-						Type:     schema.TypeSet,
-						Optional: true,
-						MaxItems: 1,
+						Type:        schema.TypeSet,
+						Optional:    true,
+						MaxItems:    1,
+						Deprecated:  "The Genesys Cloud SDK does not send the gateway username and password, so this block has no effect. Use `headers` or `mtls` in the `gateway` block to authenticate with the gateway.",
+						Description: "Not used: the Genesys Cloud SDK does not send the gateway username and password. Use `headers` or `mtls` instead.",
 						Elem: &schema.Resource{
 							Schema: map[string]*schema.Schema{
 								"username": {
 									Type:        schema.TypeString,
 									Optional:    true,
 									DefaultFunc: schema.EnvDefaultFunc("GENESYSCLOUD_GATEWAY_AUTH_USERNAME", nil),
-									Description: "UserName for the Auth can be set with the `GENESYSCLOUD_PROXY_AUTH_USERNAME` environment variable.",
+									Description: "UserName for the Auth can be set with the `GENESYSCLOUD_GATEWAY_AUTH_USERNAME` environment variable.",
 								},
 								"password": {
 									Type:        schema.TypeString,
 									Optional:    true,
 									DefaultFunc: schema.EnvDefaultFunc("GENESYSCLOUD_GATEWAY_AUTH_PASSWORD", nil),
-									Description: "Password for the Auth can be set with the `GENESYSCLOUD_PROXY_AUTH_PASSWORD` environment variable.",
+									Description: "Password for the Auth can be set with the `GENESYSCLOUD_GATEWAY_AUTH_PASSWORD` environment variable.",
+								},
+							},
+						},
+					},
+					"headers": {
+						Type:        schema.TypeList,
+						Optional:    true,
+						Description: "Custom headers, such as an API key, sent with every login and API request routed through the gateway. The `Authorization` header cannot be set here because the provider uses it for Genesys Cloud credentials.",
+						Elem: &schema.Resource{
+							Schema: map[string]*schema.Schema{
+								"name": {
+									Type:         schema.TypeString,
+									Required:     true,
+									Description:  "Header name, e.g. `X-Api-Key`. Must not be `Authorization` or `Host`.",
+									ValidateFunc: validateGatewayHeaderName,
+								},
+								"value": {
+									Type:        schema.TypeString,
+									Required:    true,
+									Sensitive:   true,
+									Description: "Header value.",
+								},
+							},
+						},
+					},
+					"mtls": {
+						Type:        schema.TypeList,
+						Optional:    true,
+						MaxItems:    1,
+						Description: "Mutual TLS client certificate for the gateway. Give each of the certificate, private key and CA certificate either as a file path or as PEM content. The gateway protocol must be https. An item not set here is read from its environment variable when the block is present.",
+						Elem: &schema.Resource{
+							Schema: map[string]*schema.Schema{
+								"cert_file": {
+									Type:        schema.TypeString,
+									Optional:    true,
+									Description: "Path to the PEM client certificate. Read from the `GENESYSCLOUD_GATEWAY_MTLS_CERT_FILE` environment variable when neither the file nor the content is set.",
+								},
+								"key_file": {
+									Type:        schema.TypeString,
+									Optional:    true,
+									Description: "Path to the unencrypted PEM private key for the client certificate. Read from the `GENESYSCLOUD_GATEWAY_MTLS_KEY_FILE` environment variable when neither the file nor the content is set.",
+								},
+								"ca_file": {
+									Type:        schema.TypeString,
+									Optional:    true,
+									Description: "Path to the PEM CA certificate chain. Read from the `GENESYSCLOUD_GATEWAY_MTLS_CA_FILE` environment variable when neither the file nor the content is set.",
+								},
+								"cert_content": {
+									Type:        schema.TypeString,
+									Optional:    true,
+									Sensitive:   true,
+									Description: "PEM client certificate. Read from the `GENESYSCLOUD_GATEWAY_MTLS_CERT` environment variable when neither the file nor the content is set.",
+								},
+								"key_content": {
+									Type:        schema.TypeString,
+									Optional:    true,
+									Sensitive:   true,
+									Description: "Unencrypted PEM private key for the client certificate. Read from the `GENESYSCLOUD_GATEWAY_MTLS_KEY` environment variable when neither the file nor the content is set.",
+								},
+								"ca_content": {
+									Type:        schema.TypeString,
+									Optional:    true,
+									Sensitive:   true,
+									Description: "PEM CA certificate chain. Read from the `GENESYSCLOUD_GATEWAY_MTLS_CA` environment variable when neither the file nor the content is set.",
 								},
 							},
 						},

@@ -14,12 +14,19 @@ var (
 )
 
 // NewHTTPClient returns an *http.Client for requests made outside the SDK (e.g. presigned S3 uploads and file downloads)
-// whose proxy is selected by ProxyFunc. If cfg is nil the default SDK configuration is used.
+// whose proxy is selected by ProxyFunc. When the configuration has a gateway, requests to the Genesys Cloud API and
+// login hosts are sent through it the way the SDK sends its own, with the gateway credentials (see
+// gatewayRoundTripper). If cfg is nil the default SDK configuration is used.
 func NewHTTPClient(cfg *platformclientv2.Configuration) *http.Client {
 	if cfg == nil {
 		cfg = platformclientv2.GetDefaultConfiguration()
 	}
-	return &http.Client{Transport: transport(cfg)}
+	direct := transport(cfg)
+	if !gatewayEnabled(cfg) {
+		return &http.Client{Transport: direct}
+	}
+	rt := &gatewayRoundTripper{cfg: cfg, auth: gatewayAuthFor(cfg), direct: direct, rewrite: true}
+	return &http.Client{Transport: rt, CheckRedirect: rt.checkRedirect}
 }
 
 // ProxyFunc returns a proxy selector for an http.Transport. The provider `proxy` block is used when set,
@@ -49,6 +56,13 @@ func transport(cfg *platformclientv2.Configuration) *http.Transport {
 		return tr
 	}
 
+	tr := newProxyAwareTransport(cfg)
+	transports[key] = tr
+	return tr
+}
+
+// newProxyAwareTransport returns a new transport cloned from http.DefaultTransport whose proxy is selected by ProxyFunc
+func newProxyAwareTransport(cfg *platformclientv2.Configuration) *http.Transport {
 	var tr *http.Transport
 	if defaultTransport, ok := http.DefaultTransport.(*http.Transport); ok {
 		tr = defaultTransport.Clone()
@@ -56,7 +70,6 @@ func transport(cfg *platformclientv2.Configuration) *http.Transport {
 		tr = &http.Transport{}
 	}
 	tr.Proxy = ProxyFunc(cfg)
-	transports[key] = tr
 	return tr
 }
 

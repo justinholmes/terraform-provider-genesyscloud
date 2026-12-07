@@ -292,7 +292,9 @@ func InitClientConfig(ctx context.Context, data *schema.ResourceData, version st
 	}
 
 	setupProxy(data, config)
-	setupGateway(data, config)
+	if diagErr := setupGateway(data, config); diagErr.HasError() {
+		return diagErr
+	}
 
 	config.AddDefaultHeader("User-Agent", "GC Terraform Provider/"+version)
 	config.RetryConfiguration = &platformclientv2.RetryConfiguration{
@@ -429,51 +431,6 @@ func setupProxy(data *schema.ResourceData, config *platformclientv2.Configuratio
 
 			config.ProxyConfiguration.Auth.UserName = username
 			config.ProxyConfiguration.Auth.Password = password
-		}
-	}
-}
-
-func setupGateway(data *schema.ResourceData, config *platformclientv2.Configuration) {
-	gatewaySet := data.Get("gateway").(*schema.Set)
-	for _, gatewayObj := range gatewaySet.List() {
-		gateway := gatewayObj.(map[string]interface{})
-
-		// Retrieve the values of the `host`, `port`, and `protocol` attributes
-		host := gateway["host"].(string)
-		port := gateway["port"].(string)
-		protocol := gateway["protocol"].(string)
-		config.GateWayConfiguration = &platformclientv2.GateWayConfiguration{}
-
-		config.GateWayConfiguration.Host = host
-		config.GateWayConfiguration.Port = port
-		config.GateWayConfiguration.Protocol = protocol
-
-		paramSet := gateway["path_params"].(*schema.Set)
-		paramList := paramSet.List()
-
-		for _, paramElement := range paramList {
-			param := paramElement.(map[string]interface{})
-
-			pathName := param["path_name"].(string)
-			pathValue := param["path_value"].(string)
-
-			config.GateWayConfiguration.PathParams = append(config.GateWayConfiguration.PathParams, &platformclientv2.PathParams{
-				PathName:  pathName,
-				PathValue: pathValue,
-			})
-		}
-
-		authSet := gateway["auth"].(*schema.Set)
-		authList := authSet.List()
-
-		for _, authElement := range authList {
-			auth := authElement.(map[string]interface{})
-			username := auth["username"].(string)
-			password := auth["password"].(string)
-			config.GateWayConfiguration.Auth = &platformclientv2.Auth{}
-
-			config.GateWayConfiguration.Auth.UserName = username
-			config.GateWayConfiguration.Auth.Password = password
 		}
 	}
 }

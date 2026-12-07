@@ -54,11 +54,7 @@ func getPooledClientFn(ctx context.Context, method provider.GetCustomConfigFunc)
 
 func getFlowDependenciesFn(ctx context.Context, p *bcpExporterProxy, resourceInfo resourceExporter.ResourceInfo) (resourceExporter.ResourceIDMetaMap, *resourceExporter.DependencyResource, error) {
 	// Create fresh config to avoid pooled client's canceled context issue
-	// Only copy essential auth settings for efficiency
-	freshConfig := platformclientv2.NewConfiguration()
-	freshConfig.BasePath = p.clientConfig.BasePath
-	freshConfig.AccessToken = p.clientConfig.AccessToken
-	freshConfig.DefaultHeader = p.clientConfig.DefaultHeader // Direct assignment is safe for read-only use
+	freshConfig := newDependencyLookupConfig(p.clientConfig)
 
 	depConsumerProxy := dependentconsumers.GetDependentConsumerProxy(freshConfig)
 	resources, dependsMap, _, err := depConsumerProxy.GetDependentConsumers(ctx, resourceInfo, []string{})
@@ -66,4 +62,16 @@ func getFlowDependenciesFn(ctx context.Context, p *bcpExporterProxy, resourceInf
 		return nil, nil, err
 	}
 	return resources, dependsMap, nil
+}
+
+// newDependencyLookupConfig returns a fresh SDK configuration with only the settings needed to call the API as src
+// does: auth, default headers, and the proxy and gateway settings (including gateway credentials) that decide how
+// requests leave the provider. Settings are shared, not copied, which is safe because they are only read.
+func newDependencyLookupConfig(src *platformclientv2.Configuration) *platformclientv2.Configuration {
+	freshConfig := platformclientv2.NewConfiguration()
+	freshConfig.BasePath = src.BasePath
+	freshConfig.AccessToken = src.AccessToken
+	freshConfig.DefaultHeader = src.DefaultHeader
+	provider.CopyGatewaySettings(src, freshConfig)
+	return freshConfig
 }
